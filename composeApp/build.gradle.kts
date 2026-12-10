@@ -63,6 +63,14 @@ kotlin {
     }
 }
 
+dependencies {
+    constraints {
+        // We use no fragments, but Play services (under billing and review) still pull in fragment
+        // 1.1.0, which Play Console flags as outdated.
+        add("androidMainImplementation", libs.androidx.fragment)
+    }
+}
+
 compose.resources {
     // Res for the app icon previews in Settings (composeResources/drawable, made by
     // tools/generate_icons.swift).
