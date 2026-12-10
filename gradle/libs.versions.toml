@@ -1,7 +1,7 @@
 [versions]
 androidGradlePlugin = "9.5.1"
 kotlin = "2.4.21"
-composeMultiplatform = "1.12.2"
+composeMultiplatform = "1.13.0"
 composeMaterial3 = "1.13.0-beta02"
 composeMaterialIcons = "1.7.3"
 coroutines = "1.11.0"
