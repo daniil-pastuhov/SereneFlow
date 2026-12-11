@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Project
 
-SereneFlow — a Compose Multiplatform (Android + iOS) routine/step timer with physics-based Canvas animations and synthesized audio/TTS guidance. Package root: `com.sereneflow.timer`. Kotlin 2.4, CMP 1.12, AGP 9 (uses the `com.android.kotlin.multiplatform.library` plugin, not the legacy `com.android.library`). Versions live in `gradle/libs.versions.toml`.
+SereneFlow — a Compose Multiplatform (Android + iOS) routine/step timer with physics-based Canvas animations and synthesized audio/TTS guidance. Package root: `com.sereneflow.timer`. Kotlin 2.5, CMP 1.13, AGP 9 (uses the `com.android.kotlin.multiplatform.library` plugin, not the legacy `com.android.library`). Versions live in `gradle/libs.versions.toml`.
 
 ## Commands
 
