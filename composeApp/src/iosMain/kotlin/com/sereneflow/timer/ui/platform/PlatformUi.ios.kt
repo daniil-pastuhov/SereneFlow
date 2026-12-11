@@ -279,9 +279,41 @@ actual fun KeepScreenOn(enabled: Boolean) {
     }
 }
 
-// The status bar already follows the content's brightness under Compose on iOS.
+/**
+ * Implemented in Swift (`AppAppearance` in iosApp's ContentView.swift) and registered in
+ * [StatusBarRegistry] at launch: the view controller holding the Compose one answers for the status
+ * bar's style. Left to the Compose one, it is `.default`, which iOS works out from what it samples
+ * under the bar at moments of its own choosing (the launch screen, a frame not yet drawn).
+ */
+interface StatusBarBridge {
+    fun setDarkBackground(dark: Boolean)
+
+    /** What's behind the status bar, for the status bar alone, until [clearStatusBarOverride]. */
+    fun overrideStatusBar(dark: Boolean)
+
+    fun clearStatusBarOverride()
+}
+
+object StatusBarRegistry {
+    var bridge: StatusBarBridge? = null
+}
+
 @Composable
-actual fun SystemBarAppearance(darkBackground: Boolean) {}
+actual fun SystemBarAppearance(darkBackground: Boolean) {
+    DisposableEffect(darkBackground) {
+        StatusBarRegistry.bridge?.setDarkBackground(darkBackground)
+        onDispose {}
+    }
+}
+
+@Composable
+actual fun StatusBarContrast(darkBehind: Boolean?) {
+    DisposableEffect(darkBehind) {
+        val bridge = StatusBarRegistry.bridge
+        if (darkBehind != null) bridge?.overrideStatusBar(darkBehind)
+        onDispose { if (darkBehind != null) bridge?.clearStatusBarOverride() }
+    }
+}
 
 actual object PlatformIcons {
     actual val Back: ImageVector = Icons.AutoMirrored.Rounded.ArrowBackIos

@@ -235,6 +235,11 @@ private val appEdgeToEdgeActivities: MutableSet<ComponentActivity> =
 private fun isAppDark(resources: Resources): Boolean = appIsDark
     ?: ((resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES)
 
+/** What [StatusBarContrast] asks of the status bar alone; null leaves it to [isAppDark]. */
+private var statusBarDarkBehind: Boolean? = null
+
+private fun isStatusBarDark(resources: Resources): Boolean = statusBarDarkBehind ?: isAppDark(resources)
+
 /**
  * [enableEdgeToEdge] with system bar icons (and, before Android 10, the navigation bar scrim) that
  * follow the app's palette rather than the system's dark mode, which differ for Midnight Starlight
@@ -248,7 +253,7 @@ private fun isAppDark(resources: Resources): Boolean = appIsDark
 fun ComponentActivity.enableAppEdgeToEdge() {
     appEdgeToEdgeActivities += this
     enableEdgeToEdge(
-        statusBarStyle = SystemBarStyle.auto(GraphicsColor.TRANSPARENT, GraphicsColor.TRANSPARENT, ::isAppDark),
+        statusBarStyle = SystemBarStyle.auto(GraphicsColor.TRANSPARENT, GraphicsColor.TRANSPARENT, ::isStatusBarDark),
         navigationBarStyle = SystemBarStyle.auto(DefaultLightScrim, DefaultDarkScrim, ::isAppDark)
     )
 }
@@ -264,6 +269,19 @@ actual fun SystemBarAppearance(darkBackground: Boolean) {
         appIsDark = darkBackground
         if (activity != null && activity in appEdgeToEdgeActivities) activity.enableAppEdgeToEdge()
         onDispose {}
+    }
+}
+
+@Composable
+actual fun StatusBarContrast(darkBehind: Boolean?) {
+    val activity = LocalActivity.current as? ComponentActivity
+    DisposableEffect(activity, darkBehind) {
+        statusBarDarkBehind = darkBehind
+        if (activity != null && activity in appEdgeToEdgeActivities) activity.enableAppEdgeToEdge()
+        onDispose {
+            statusBarDarkBehind = null
+            if (activity != null && activity in appEdgeToEdgeActivities) activity.enableAppEdgeToEdge()
+        }
     }
 }
 

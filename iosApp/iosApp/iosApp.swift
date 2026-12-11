@@ -11,6 +11,8 @@ struct SereneFlowApp: App {
         LiveActivityRegistry.shared.bridge = LiveActivityManager()
         // Lets Settings → App icon switch the alternate app icons.
         AppIconRegistry.shared.bridge = AppIconManager()
+        // Lets the status bar follow the app's palette (ContentView.swift).
+        StatusBarRegistry.shared.bridge = AppAppearance.shared
         // Lets the routine list ask for the App Store's rating prompt.
         StoreReviewRegistry.shared.bridge = StoreReviewManager()
         // Lets the tip jar sell its coffees (in-app purchases) and finish late purchases.
