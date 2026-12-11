@@ -30,6 +30,7 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.onLongClick
@@ -41,6 +42,9 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.calculateEndPadding
+import androidx.compose.foundation.layout.calculateStartPadding
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
@@ -260,14 +264,22 @@ fun RoutineListScreen(
         containerColor = colors.background,
         contentWindowInsets = WindowInsets.safeDrawing,
     ) { paddingValues ->
+        // The grid scrolls behind the navigation bar (and, in landscape, the display cutout's
+        // side), so the insets go into its contentPadding rather than around it.
+        val layoutDirection = LocalLayoutDirection.current
+        val insetStart = paddingValues.calculateStartPadding(layoutDirection)
+        val insetEnd = paddingValues.calculateEndPadding(layoutDirection)
+        val insetBottom = paddingValues.calculateBottomPadding()
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(paddingValues)
+                .padding(top = paddingValues.calculateTopPadding())
+                .consumeWindowInsets(paddingValues)
         ) {
             // Ambient Top Bar & Header, or the contextual bar while selecting.
             AnimatedContent(
                 targetState = selecting,
+                modifier = Modifier.padding(start = insetStart, end = insetEnd),
                 transitionSpec = { fadeIn() togetherWith fadeOut() },
                 label = "ListTopBar"
             ) { showSelectionBar ->
@@ -295,7 +307,7 @@ fun RoutineListScreen(
             // Routine Cards List
             if (routines.isEmpty()) {
                 // Clear of the New Routine button, which the placeholder points to.
-                EmptyState(modifier = Modifier.weight(1f).padding(bottom = 96.dp))
+                EmptyState(modifier = Modifier.weight(1f).padding(start = insetStart, end = insetEnd, bottom = insetBottom + 96.dp))
             } else {
                 // One column on phones; two or more where cards would otherwise stretch (iPad, an
                 // unfolded iPhone Duo, landscape, tablets).
@@ -303,7 +315,8 @@ fun RoutineListScreen(
                     columns = GridCells.Adaptive(minSize = 300.dp),
                     modifier = Modifier.fillMaxSize().onGloballyPositioned { reorder.gridCoordinates = it },
                     state = gridState,
-                    contentPadding = PaddingValues(start = 20.dp, end = 20.dp, bottom = 96.dp, top = 8.dp),
+                    // Bottom: clear of the New Routine button (and the coffee banner beside it).
+                    contentPadding = PaddingValues(start = insetStart + 20.dp, end = insetEnd + 20.dp, bottom = insetBottom + 96.dp, top = 8.dp),
                     horizontalArrangement = Arrangement.spacedBy(18.dp),
                     verticalArrangement = Arrangement.spacedBy(18.dp)
                 ) {
