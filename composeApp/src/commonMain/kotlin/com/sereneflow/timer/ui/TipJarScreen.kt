@@ -4,7 +4,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
@@ -130,10 +129,10 @@ fun TipJarScreen(onBack: () -> Unit, modifier: Modifier = Modifier, store: TipSt
             )
         }
     ) { paddingValues ->
-        ReadableWidth(modifier = Modifier.fillMaxSize().padding(paddingValues)) { sidePadding ->
+        ReadableWidth(insets = paddingValues, modifier = Modifier.fillMaxSize(), top = 8.dp, bottom = 32.dp) { contentPadding ->
             LazyColumn(
                 modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(start = sidePadding, end = sidePadding, top = 8.dp, bottom = 32.dp),
+                contentPadding = contentPadding,
                 verticalArrangement = Arrangement.spacedBy(16.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {

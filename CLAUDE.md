@@ -71,5 +71,5 @@ Don't pass `CODE_SIGNING_ALLOWED=NO`: simulator builds are ad-hoc signed via `pr
 ## Notes
 
 - Compose's iOS `PlistSanityCheck` aborts at launch unless `iosApp/iosApp/Info.plist` contains `CADisableMinimumFrameDurationOnPhone = true`; keep it.
-- Edge-to-edge on both platforms (`ContentView.swift` ignores safe areas): screens must apply `WindowInsets.safeDrawing` themselves (Scaffold `contentWindowInsets` or `windowInsetsPadding`).
+- Edge-to-edge on both platforms (`ContentView.swift` ignores safe areas): screens must apply `WindowInsets.safeDrawing` themselves (Scaffold `contentWindowInsets` or `windowInsetsPadding`). Scrolling lists take the Scaffold's padding into their `contentPadding` (forms through `ReadableWidth`) instead of being padded by it, so they scroll behind the bars; they stop above the keyboard.
 - `плохие примеры ЮИ/` ("bad UI examples") contains screenshots of UI to avoid — reference only, not app assets.

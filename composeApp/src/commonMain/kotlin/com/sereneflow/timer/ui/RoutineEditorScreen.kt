@@ -15,7 +15,6 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Spacer
@@ -348,11 +347,11 @@ fun RoutineEditorScreen(
                 )
             }
         ) { paddingValues ->
-            ReadableWidth(modifier = Modifier.fillMaxSize().padding(paddingValues)) { sidePadding ->
+            ReadableWidth(insets = paddingValues, modifier = Modifier.fillMaxSize(), top = 12.dp, bottom = 32.dp) { contentPadding ->
                 LazyColumn(
                     state = listState,
                     modifier = Modifier.fillMaxSize(),
-                    contentPadding = PaddingValues(start = sidePadding, end = sidePadding, top = 12.dp, bottom = 32.dp),
+                    contentPadding = contentPadding,
                     verticalArrangement = Arrangement.spacedBy(20.dp)
                 ) {
                     // Title & Description Inputs
