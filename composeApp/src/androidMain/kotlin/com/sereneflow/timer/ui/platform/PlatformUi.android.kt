@@ -1,15 +1,19 @@
 package com.sereneflow.timer.ui.platform
 
-import android.app.Activity
-import android.content.Context
-import android.content.ContextWrapper
+import android.content.res.Configuration
+import android.content.res.Resources
 import android.database.ContentObserver
+import android.graphics.Color as GraphicsColor
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.provider.Settings
 import android.text.format.DateFormat
 import android.widget.NumberPicker
+import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
+import androidx.activity.compose.LocalActivity
+import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -43,9 +47,10 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.viewinterop.AndroidView
-import androidx.core.view.WindowCompat
 import com.sereneflow.timer.model.ReminderSchedule
 import com.sereneflow.timer.resources.*
+import java.util.Collections
+import java.util.WeakHashMap
 import org.jetbrains.compose.resources.stringResource
 
 private val DestructiveRed = Color(0xFFE53935)
@@ -216,25 +221,50 @@ actual fun KeepScreenOn(enabled: Boolean) {
     }
 }
 
-@Composable
-actual fun SystemBarAppearance(darkBackground: Boolean) {
-    val view = LocalView.current
-    DisposableEffect(view, darkBackground) {
-        val window = view.context.findActivity()?.window
-        if (window != null) {
-            WindowCompat.getInsetsController(window, view).apply {
-                isAppearanceLightStatusBars = !darkBackground
-                isAppearanceLightNavigationBars = !darkBackground
-            }
-        }
-        onDispose {}
-    }
+/**
+ * Whether the app's palette is dark, as last reported by [SystemBarAppearance]; null until the
+ * first composition, when the system's dark mode stands in (Zen Sage, the default theme, follows
+ * it, as does the launch window's background).
+ */
+private var appIsDark: Boolean? = null
+
+/** Activities set up by [enableAppEdgeToEdge], so another host (a preview) is left alone. */
+private val appEdgeToEdgeActivities: MutableSet<ComponentActivity> =
+    Collections.newSetFromMap(WeakHashMap())
+
+private fun isAppDark(resources: Resources): Boolean = appIsDark
+    ?: ((resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES)
+
+/**
+ * [enableEdgeToEdge] with system bar icons (and, before Android 10, the navigation bar scrim) that
+ * follow the app's palette rather than the system's dark mode, which differ for Midnight Starlight
+ * and for light themes under a dark system.
+ *
+ * The library re-applies its first call's styles on every configuration change (the activity
+ * handles rotation and uiMode itself), so the styles read [appIsDark] each time rather than holding
+ * a value; [SystemBarAppearance] updates it and calls this again to apply it at once. Repeated calls
+ * don't add listeners. The scrims are the library's defaults.
+ */
+fun ComponentActivity.enableAppEdgeToEdge() {
+    appEdgeToEdgeActivities += this
+    enableEdgeToEdge(
+        statusBarStyle = SystemBarStyle.auto(GraphicsColor.TRANSPARENT, GraphicsColor.TRANSPARENT, ::isAppDark),
+        navigationBarStyle = SystemBarStyle.auto(DefaultLightScrim, DefaultDarkScrim, ::isAppDark)
+    )
 }
 
-private tailrec fun Context.findActivity(): Activity? = when (this) {
-    is Activity -> this
-    is ContextWrapper -> baseContext.findActivity()
-    else -> null
+// androidx.activity's defaults for enableEdgeToEdge(), which it keeps internal.
+private val DefaultLightScrim = GraphicsColor.argb(0xe6, 0xFF, 0xFF, 0xFF)
+private val DefaultDarkScrim = GraphicsColor.argb(0x80, 0x1b, 0x1b, 0x1b)
+
+@Composable
+actual fun SystemBarAppearance(darkBackground: Boolean) {
+    val activity = LocalActivity.current as? ComponentActivity
+    DisposableEffect(activity, darkBackground) {
+        appIsDark = darkBackground
+        if (activity != null && activity in appEdgeToEdgeActivities) activity.enableAppEdgeToEdge()
+        onDispose {}
+    }
 }
 
 actual object PlatformIcons {

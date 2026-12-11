@@ -6,9 +6,9 @@ import com.sereneflow.timer.transfer.readText
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
-import androidx.activity.enableEdgeToEdge
 import com.sereneflow.timer.platform.AndroidAppContext
 import com.sereneflow.timer.platform.AppIconSwitcher
+import com.sereneflow.timer.ui.platform.enableAppEdgeToEdge
 
 /**
  * The app's only activity. The launcher reaches it through the per-icon aliases in the manifest;
@@ -18,7 +18,8 @@ class SereneFlowActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         AndroidAppContext.appContext = applicationContext
-        enableEdgeToEdge()
+        // Bar icons follow the app's palette, not the system's dark mode (see SystemBarAppearance).
+        enableAppEdgeToEdge()
         // Only on a fresh start, so a rotation doesn't restart the demo routine.
         val demoLaunch = if (savedInstanceState == null) demoLaunchFromIntent() else null
         if (savedInstanceState == null) handleIntent(intent)
