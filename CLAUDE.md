@@ -72,4 +72,5 @@ Don't pass `CODE_SIGNING_ALLOWED=NO`: simulator builds are ad-hoc signed via `pr
 
 - Compose's iOS `PlistSanityCheck` aborts at launch unless `iosApp/iosApp/Info.plist` contains `CADisableMinimumFrameDurationOnPhone = true`; keep it.
 - Edge-to-edge on both platforms (`ContentView.swift` ignores safe areas): screens must apply `WindowInsets.safeDrawing` themselves (Scaffold `contentWindowInsets` or `windowInsetsPadding`). Scrolling lists take the Scaffold's padding into their `contentPadding` (forms through `ReadableWidth`) instead of being padded by it, so they scroll behind the bars; they stop above the keyboard.
+- Status bar icons follow the palette, not the system's dark mode, through `SystemBarAppearance` (set by `SereneFlowTheme`) and, for a screen drawing under the bar, `StatusBarContrast`; on iOS, `StatusBarHostController` (`ContentView.swift`) wraps the Compose view controller to answer for the style, since iOS otherwise guesses it from what it samples under the bar.
 - `плохие примеры ЮИ/` ("bad UI examples") contains screenshots of UI to avoid — reference only, not app assets.

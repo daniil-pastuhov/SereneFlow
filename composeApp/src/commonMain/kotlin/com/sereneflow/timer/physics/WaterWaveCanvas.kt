@@ -9,6 +9,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import kotlin.math.PI
 import kotlin.math.sin
@@ -26,6 +27,13 @@ private class WaterBubble(
 )
 
 private const val BUBBLE_TRAVEL = 1.1f
+
+/** How far down the canvas the water's surface is, from 0 (top) to 1, at [progress] (1 = full). */
+fun waterSurfaceFraction(progress: Float): Float = 1f - progress.coerceIn(0.02f, 0.98f)
+
+/** The water's colour just below its surface, over [background]: both waves' tops, as drawn. */
+fun waterSurfaceColor(secondaryColor: Color, background: Color): Color =
+    secondaryColor.copy(alpha = 0.85f).compositeOver(secondaryColor.copy(alpha = 0.45f).compositeOver(background))
 
 @Composable
 fun WaterWaveCanvas(
@@ -59,8 +67,7 @@ fun WaterWaveCanvas(
         val time = seconds * 2f * PI.toFloat() / 4f
 
         // Current water level: 1f progress = full (top), 0f = empty (bottom)
-        val clampedProgress = progress().coerceIn(0.02f, 0.98f)
-        val waterLevelY = height * (1f - clampedProgress)
+        val waterLevelY = height * waterSurfaceFraction(progress())
 
         // Wave 1: Primary fluid crest
         val wavePath1 = Path()

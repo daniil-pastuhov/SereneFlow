@@ -40,6 +40,7 @@ import androidx.navigationevent.compose.NavigationBackHandler
 import androidx.navigationevent.compose.rememberNavigationEventState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.calculateEndPadding
@@ -57,6 +58,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.animation.core.animateDpAsState
@@ -104,6 +106,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -170,15 +173,6 @@ fun RoutineListScreen(
     // Added here (template, duplicate) rather than from another screen.
     var addedHere by remember { mutableStateOf<String?>(null) }
 
-    // New routines go to the end of the list, which may be off screen: bring them into view.
-    val toReveal = addedHere ?: revealRoutineId
-    LaunchedEffect(toReveal, routines) {
-        val index = routines.indexOfFirst { it.id == toReveal }
-        if (index < 0) return@LaunchedEffect
-        gridState.animateScrollToItem(index)
-        if (toReveal == addedHere) addedHere = null else onRevealed()
-    }
-
     // Selection mode: entered by long-pressing a card, left when nothing is selected any more.
     var selection by remember { mutableStateOf(emptySet<String>()) }
     // Routines deleted meanwhile (here or elsewhere) drop out of the selection.
@@ -199,9 +193,13 @@ fun RoutineListScreen(
     }
     val reorder = rememberGridReorderState(
         gridState = gridState,
-        onMove = { from, to ->
+        onMove = { fromItem, toItem ->
             val order = (dragOrder ?: routines.map { it.id }).toMutableList()
-            if (from in order.indices && to in order.indices) {
+            // Grid positions, which in a short window include the header's: by key, to the order's.
+            val shown = gridState.layoutInfo.visibleItemsInfo
+            val from = order.indexOf(shown.firstOrNull { it.index == fromItem }?.key)
+            val to = order.indexOf(shown.firstOrNull { it.index == toItem }?.key)
+            if (from >= 0 && to >= 0) {
                 order.add(to, order.removeAt(from))
                 dragOrder = order
                 haptics.performHapticFeedback(HapticFeedbackType.SegmentTick)
@@ -257,7 +255,35 @@ fun RoutineListScreen(
         onBackCompleted = { newMenuExpanded = false }
     )
 
-    Box(modifier = modifier.fillMaxSize()) {
+    BoxWithConstraints(modifier = modifier.fillMaxSize()) {
+    // A short window (a phone in landscape) can't spare the height for a fixed header and a
+    // floating banner: there they scroll with the routines, as the grid's first items. Taller ones
+    // keep them in place.
+    // (With no routines the placeholder fills the space below a fixed header.)
+    val headerInList = maxHeight < SHORT_LIST_HEIGHT && routines.isNotEmpty()
+    val bannerInList = headerInList && showCoffeeBanner
+    val leadingItems = (if (headerInList) 1 else 0) + (if (bannerInList) 1 else 0)
+
+    // Items put above the routines (the window got short, the banner came) leave the grid on the
+    // routine it showed first, under them; at the top, it stays at the top.
+    var shownLeadingItems by remember { mutableIntStateOf(leadingItems) }
+    LaunchedEffect(leadingItems) {
+        val added = leadingItems - shownLeadingItems
+        shownLeadingItems = leadingItems
+        val atTop = (gridState.firstVisibleItemIndex == 0 || gridState.firstVisibleItemIndex == added) &&
+            gridState.firstVisibleItemScrollOffset == 0
+        if (added > 0 && atTop) gridState.scrollToItem(0)
+    }
+
+    // New routines go to the end of the list, which may be off screen: bring them into view.
+    val toReveal = addedHere ?: revealRoutineId
+    LaunchedEffect(toReveal, routines) {
+        val index = routines.indexOfFirst { it.id == toReveal }
+        if (index < 0) return@LaunchedEffect
+        gridState.animateScrollToItem(leadingItems + index)
+        if (toReveal == addedHere) addedHere = null else onRevealed()
+    }
+
     Scaffold(
         // While the menu is open, a screen reader stays in it (like a dialog).
         modifier = Modifier.fillMaxSize().then(if (newMenuExpanded) Modifier.clearAndSetSemantics {} else Modifier),
@@ -299,7 +325,7 @@ fun RoutineListScreen(
                         },
                         onDelete = { confirmDeleteSelected = true }
                     )
-                } else {
+                } else if (!headerInList) {
                     HeaderSection(onOpenSettings = onOpenSettings)
                 }
             }
@@ -320,6 +346,20 @@ fun RoutineListScreen(
                     horizontalArrangement = Arrangement.spacedBy(18.dp),
                     verticalArrangement = Arrangement.spacedBy(18.dp)
                 ) {
+                    if (headerInList) {
+                        item(key = HEADER_KEY, span = { GridItemSpan(maxLineSpan) }) {
+                            // Lined up with the fixed header: the grid adds 20dp to the side and 8dp above.
+                            HeaderSection(
+                                onOpenSettings = onOpenSettings,
+                                contentPadding = PaddingValues(start = 4.dp, end = 4.dp, top = 12.dp)
+                            )
+                        }
+                    }
+                    if (bannerInList) {
+                        item(key = BANNER_KEY, span = { GridItemSpan(maxLineSpan) }) {
+                            CoffeeBanner(onOpen = onOpenTipJar, onDismiss = onDismissCoffeeBanner, modifier = Modifier.animateItem())
+                        }
+                    }
                     itemsIndexed(shownRoutines, key = { _, it -> it.id }) { index, routine ->
                         val moveUpLabel = stringResource(Res.string.list_move_up)
                         val moveDownLabel = stringResource(Res.string.list_move_down)
@@ -382,12 +422,17 @@ fun RoutineListScreen(
 
         // Beside the New Routine button rather than over it, in the space the list keeps clear for it.
         AnimatedVisibility(
-            visible = showCoffeeBanner && !selecting && !newMenuExpanded,
+            visible = showCoffeeBanner && !bannerInList && !selecting && !newMenuExpanded,
             modifier = Modifier.align(Alignment.BottomStart).windowInsetsPadding(WindowInsets.safeDrawing),
             enter = fadeIn() + slideInVertically { it },
             exit = fadeOut() + slideOutVertically { it }
         ) {
-            CoffeeBanner(onOpen = onOpenTipJar, onDismiss = onDismissCoffeeBanner)
+            CoffeeBanner(
+                onOpen = onOpenTipJar,
+                onDismiss = onDismissCoffeeBanner,
+                // Clear of the New Routine button: its 16dp margins and 56dp width, and a gap.
+                modifier = Modifier.padding(start = 16.dp, end = 96.dp, bottom = 16.dp)
+            )
         }
 
         AnimatedVisibility(
@@ -406,14 +451,17 @@ fun RoutineListScreen(
     }
 }
 
+/** Below this height the list's header and coffee banner scroll with the routines. */
+private val SHORT_LIST_HEIGHT = 480.dp
+private const val HEADER_KEY = "list-header"
+private const val BANNER_KEY = "list-coffee-banner"
+
 /** "Enjoying SereneFlow? Buy the developer a coffee": opens the tip jar, or closes for a while. */
 @Composable
-private fun CoffeeBanner(onOpen: () -> Unit, onDismiss: () -> Unit) {
+private fun CoffeeBanner(onOpen: () -> Unit, onDismiss: () -> Unit, modifier: Modifier = Modifier) {
     val colors = LocalSereneColors.current
     Row(
-        modifier = Modifier
-            // Clear of the New Routine button: its 16dp margins and 56dp width, and a gap.
-            .padding(start = 16.dp, end = 96.dp, bottom = 16.dp)
+        modifier = modifier
             .widthIn(max = 480.dp)
             .fillMaxWidth()
             .heightIn(min = 56.dp)
@@ -620,13 +668,14 @@ private fun EmptyState(modifier: Modifier = Modifier) {
 
 @Composable
 private fun HeaderSection(
-    onOpenSettings: () -> Unit
+    onOpenSettings: () -> Unit,
+    contentPadding: PaddingValues = PaddingValues(horizontal = 24.dp, vertical = 20.dp)
 ) {
     val colors = LocalSereneColors.current
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(horizontal = 24.dp, vertical = 20.dp),
+            .padding(contentPadding),
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically
     ) {

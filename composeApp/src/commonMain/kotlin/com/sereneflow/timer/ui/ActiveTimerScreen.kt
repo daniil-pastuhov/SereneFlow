@@ -105,6 +105,11 @@ import com.sereneflow.timer.physics.BreathingLotusCanvas
 import com.sereneflow.timer.physics.CosmicOrbitCanvas
 import com.sereneflow.timer.physics.HourglassCanvas
 import com.sereneflow.timer.physics.WaterWaveCanvas
+import com.sereneflow.timer.physics.waterSurfaceColor
+import com.sereneflow.timer.physics.waterSurfaceFraction
+import com.sereneflow.timer.ui.platform.StatusBarContrast
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.ui.graphics.luminance
 import com.sereneflow.timer.theme.LocalSereneColors
 import com.sereneflow.timer.theme.accentColor
 import com.sereneflow.timer.ui.platform.ConfirmDialog
@@ -248,6 +253,11 @@ fun ActiveTimerScreen(
         } else {
             0.dp
         }
+        // There the shorter side is the height, and the ring, sized from it, would reach under the
+        // status and navigation bars: it keeps to the safe area's.
+        val stageTopPadding = if (sideLayout && ringEffect) safePadding.calculateTopPadding() else 0.dp
+        val stageBottomPadding = if (sideLayout && ringEffect) safePadding.calculateBottomPadding() else 0.dp
+        val screenHeight = maxHeight
 
         // Under the completion overlay, nothing is left for a screen reader to reach.
         val hiddenWhenCompleted = if (state.isCompleted) Modifier.clearAndSetSemantics {} else Modifier
@@ -266,7 +276,12 @@ fun ActiveTimerScreen(
         var topBarHeight by remember { mutableStateOf(0.dp) }
         var controlsHeight by remember { mutableStateOf(0.dp) }
 
-        Box(modifier = Modifier.fillMaxSize().padding(start = stageStartPadding, end = stageEndPadding).then(hiddenWhenCompleted)) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(start = stageStartPadding, top = stageTopPadding, end = stageEndPadding, bottom = stageBottomPadding)
+                .then(hiddenWhenCompleted)
+        ) {
             // 1. Full-screen animated backdrop. Decorative: the dial below says the same in words.
             Box(modifier = Modifier.fillMaxSize().clearAndSetSemantics {}.captureBackdrop(backdrop)) {
                 when (session.cues.visualEffect) {
@@ -276,6 +291,7 @@ fun ActiveTimerScreen(
                             primaryColor = canvasAccent,
                             secondaryColor = colors.secondary
                         )
+                        WaterStatusBarContrast(waterProgress = { 1f - progress() }, canvasHeight = screenHeight)
                     }
                     VisualEffectType.BONSAI_TREE -> {
                         BonsaiTreeCanvas(
@@ -824,6 +840,33 @@ private fun ExtendStepButton(onClick: () -> Unit) {
 }
 
 private const val EXTEND_STEP_SECONDS = 30
+
+/**
+ * The water fills the screen at the start of each step and so runs under the status bar, whose
+ * icons, picked for the background, may then barely show on it (light on Midnight's lavender).
+ * While the water's surface is above the icons' middle they suit the water instead: light below
+ * the luminance where white and black contrast equally with it, dark above. The water only drains
+ * within a step, so this changes once as it goes down, not back and forth with the waves.
+ */
+@Composable
+private fun WaterStatusBarContrast(waterProgress: () -> Float, canvasHeight: Dp) {
+    val colors = LocalSereneColors.current
+    val density = LocalDensity.current
+    val statusBarHeight = WindowInsets.statusBars.getTop(density)
+    val heightPx = with(density) { canvasHeight.toPx() }
+    val darkWater = remember(colors) { waterSurfaceColor(colors.secondary, colors.background).luminance() < EQUAL_CONTRAST_LUMINANCE }
+    var underWater by remember { mutableStateOf(false) }
+    LaunchedEffect(statusBarHeight, heightPx) {
+        while (true) {
+            underWater = statusBarHeight > 0 && waterSurfaceFraction(waterProgress()) * heightPx < statusBarHeight / 2f
+            delay(200)
+        }
+    }
+    StatusBarContrast(darkBehind = if (underWater) darkWater else null)
+}
+
+/** The relative luminance at which black and white text have the same contrast ratio. */
+private const val EQUAL_CONTRAST_LUMINANCE = 0.179f
 
 /** Width of the title and step details column in wide layouts. */
 private val SideColumnWidth = 240.dp

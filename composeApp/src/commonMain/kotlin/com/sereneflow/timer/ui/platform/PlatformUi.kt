@@ -89,6 +89,14 @@ expect fun KeepScreenOn(enabled: Boolean)
 @Composable
 expect fun SystemBarAppearance(darkBackground: Boolean)
 
+/**
+ * While composed, the status bar's icons suit what a screen draws behind them rather than the
+ * theme's background ([SystemBarAppearance]): light ones when [darkBehind] is true, dark ones when
+ * false; null leaves them to the theme. The navigation bar keeps the theme's.
+ */
+@Composable
+expect fun StatusBarContrast(darkBehind: Boolean?)
+
 /** Icons that differ between the platforms' native conventions. */
 expect object PlatformIcons {
     val Back: ImageVector
