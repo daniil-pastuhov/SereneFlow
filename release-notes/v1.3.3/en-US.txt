@@ -1,0 +1,2 @@
+• Lists now scroll all the way behind the navigation bar, using the whole screen.
+• Fixed status bar icons switching to the wrong color after rotating the screen with a dark theme such as Midnight Starlight.
